@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hologram Card — HTML/CSS/JS</title>
+<style>
+  :root{
+    --holo: 190 100% 60%;           /* base hue */
+    --holo-alpha: 0.85;
+    --bg: #0a0f18;
+    --card-w: min(86vw, 520px);
+    --card-h: calc(var(--card-w) * 0.62);
+    --scan-speed: 2.2s;
+    --grid-size: 26px;
+    --beam-spread: 48deg;
+  }
+
+  * { box-sizing:border-box; }
+
+  html,body{
+    height:100%;
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 50% 140%, #001220 0%, #000911 60%, #00070C 100%);
+    background-color: var(--bg);
+    color: #d7e6ff;
+    font: 16px/1.4 system-ui, Segoe UI, Roboto, Inter, Arial, sans-serif;
+    overflow-x:hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .wrap{
+    min-height:100%;
+    display:grid;
+    place-items:center;
+    padding:18px 12px 60px;
+  }
+
+  /* Pedestal / emitter */
+  .emitter{
+    position: relative;
+    width: min(92vw, 620px);
+    height: min(92vw, 620px);
+    max-height: 520px;
+    display:grid;
+    place-items:center;
+    perspective: 1400px;
+    perspective-origin: 50% 60%;
+    filter: drop-shadow(0 12px 24px rgba(0,0,0,.7));
+  }
+
+  .base{
+    position:absolute;
+    inset:auto 0 0;
+    margin:auto;
+    width: 68%;
+    height: 18%;
+    border-radius: 24px/16px;
+    background:
+      radial-gradient(120% 220% at 50% 120%, hsl(var(--holo) / .30), transparent 38%),
+      radial-gradient(100% 120% at 50% 20%, #061221, #02070f 58%, #000 100%);
+    box-shadow:
+      0 10px 30px rgba(0,0,0,.6) inset,
+      0 0 0 1px rgba(180,220,255,.05) inset;
+  }
+
+  .beam-cone{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    mask: radial-gradient(120% 60% at 50% 85%, #000 0 40%, transparent 64%);
+  }
+  .beam{
+    position:absolute;
+    left:50%;
+    bottom:13%;
+    width: 3px;
+    height: 42%;
+    transform-origin: bottom center;
+    background:
+      linear-gradient(to top,
+        hsl(var(--holo) / .0) 0%,
+        hsl(var(--holo) / .35) 35%,
+        hsl(var(--holo) / .7) 80%,
+        hsl(var(--holo) / .0) 100%);
+    filter: blur(1px) drop-shadow(0 0 24px hsl(var(--holo) / .55));
+    opacity:.85;
+  }
+  .beam:nth-child(1){ transform:translateX(-50%) rotate(calc(var(--beam-spread) * -1)); }
+  .beam:nth-child(2){ transform:translateX(-50%) rotate(0deg) scaleY(1.06); }
+  .beam:nth-child(3){ transform:translateX(-50%) rotate(var(--beam-spread)); }
+
+  /* HOLOGRAM CARD */
+  .card{
+    position: relative;
+    width: var(--card-w);
+    height: var(--card-h);
+    transform-style: preserve-3d;
+    transition: transform .2s ease, box-shadow .2s ease;
+    will-change: transform;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px hsl(var(--holo) / .18) inset,
+      0 0 50px hsl(var(--holo) / .30),
+      0 24px 80px rgba(0,0,0,.66);
+    background:
+      /* faint parallax star grid */
+      linear-gradient(135deg, hsl(var(--holo) / .08) 0 5%, transparent 35% 100%),
+      radial-gradient(120% 200% at 50% 0%, hsl(var(--holo) / .10), transparent 60%),
+      linear-gradient(to bottom right, #0A1320, #07101a 40%, #060b14 100%);
+    isolation:isolate;
+  }
+
+  /* Chromatic frame shimmer */
+  .card::before{
+    content:"";
+    position:absolute; inset: -2px;
+    border-radius: 20px;
+    background:
+      conic-gradient(from 0deg,
+        hsl(180 100% 60% / .18),
+        hsl(240 100% 65% / .18),
+        hsl(160 100% 60% / .18),
+        hsl(300 100% 65% / .18),
+        hsl(180 100% 60% / .18));
+    filter: blur(6px);
+    mix-blend-mode: screen;
+    pointer-events:none;
+  }
+
+  /* Scanlines + noise overlay */
+  .scan{
+    position:absolute; inset:0;
+    background:
+      repeating-linear-gradient(
+        to bottom,
+        hsl(var(--holo) / .10) 0px,
+        hsl(var(--holo) / .10) 1px,
+        transparent 2px,
+        transparent 3px
+      ),
+      radial-gradient(180% 120% at 50% -20%, transparent 0 62%, hsl(var(--holo) / .12) 75%, transparent 90%);
+    mix-blend-mode: screen;
+    animation: sweep var(--scan-speed) linear infinite;
+    opacity:.7;
+    pointer-events:none;
+  }
+  @keyframes sweep{
+    from{ transform: translateY(-100%); }
+    to{   transform: translateY(100%); }
+  }
+
+  /* Hologram content */
+  .content{
+    position:absolute; inset:0;
+    display:grid; place-items:center;
+    padding: 18px;
+    text-align:center;
+  }
+  .title{
+    font-weight:800;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    font-size: clamp(18px, 3.8vw, 36px);
+    text-shadow:
+      0 0 6px hsl(var(--holo) / .9),
+      0 0 18px hsl(var(--holo) / .6);
+    color: hsl(var(--holo) / var(--holo-alpha));
+  }
+  .subtitle{
+    margin-top:6px;
+    font-size:clamp(12px, 2.5vw, 18px);
+    opacity:.9;
+    color: hsl(var(--holo) / .75);
+  }
+
+  /* RGB ghost (chromatic aberration) */
+  .rgb-ghost{
+    position:absolute; inset:0;
+    mix-blend-mode: screen;
+    pointer-events:none;
+    filter: blur(0.6px);
+    opacity:.7;
+  }
+  .rgb-ghost .title{
+    position:absolute; inset:auto 0 auto 0;
+    top:22%;
+  }
+  .rgb-ghost .subtitle{
+    position:absolute; inset:auto 0 auto 0;
+    top:38%;
+  }
+  .ghost-r { color: #ff3a3a; transform: translateX(-1.2px); opacity:.27; }
+  .ghost-g { color: #28ffa6; transform: translateX( 1.0px); opacity:.22; }
+  .ghost-b { color: #53a8ff; transform: translateY( 1.0px); opacity:.24; }
+
+  /* HUD grid */
+  .hud{
+    position:absolute; inset:0;
+    background:
+      linear-gradient(to right,
+        transparent calc(var(--grid-size) - 1px),
+        hsl(var(--holo) / .08) calc(var(--grid-size) - 1px) var(--grid-size)),
+      linear-gradient(to bottom,
+        transparent calc(var(--grid-size) - 1px),
+        hsl(var(--holo) / .08) calc(var(--grid-size) - 1px) var(--grid-size));
+    background-size: var(--grid-size) var(--grid-size);
+    mask: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    mix-blend-mode: overlay;
+    opacity:.33;
+  }
+
+  /* Particles canvas sits above everything, uses additive blending */
+  canvas.particles{
+    position:absolute; inset:0;
+    mix-blend-mode: screen;
+    pointer-events:none;
+  }
+
+  /* Controls */
+  .panel{
+    position: fixed;
+    left:50%; bottom:10px; transform:translateX(-50%);
+    display:flex; gap:12px; flex-wrap:wrap;
+    background: rgba(8,14,24,.6);
+    border: 1px solid rgba(180,220,255,.14);
+    backdrop-filter: blur(8px) saturate(1.4);
+    padding:10px 12px; border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    z-index:5;
+  }
+  .panel label{
+    font-size:12px; opacity:.9;
+    display:flex; align-items:center; gap:8px;
+    white-space:nowrap;
+  }
+  .panel input[type="range"]{ width:160px; }
+  .panel select, .panel button{
+    background:#0e1a2b; color:#d7e6ff; border:1px solid #2a3b56;
+    border-radius:8px; padding:6px 10px; font:inherit; cursor:pointer;
+  }
+  .panel button{ font-weight:600; }
+  .panel .tiny{ font-size:12px; padding:6px 8px; }
+
+  /* Low power */
+  .lowpower .scan{ animation-duration: 5.5s; opacity:.35; }
+  .lowpower .rgb-ghost{ opacity:.35; }
+  .lowpower .hud{ opacity:.18; }
+  .lowpower .beam{ opacity:.55; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="emitter" id="emitter">
+      <div class="beam-cone">
+        <div class="beam"></div>
+        <div class="beam"></div>
+        <div class="beam"></div>
+      </div>
+
+      <div class="card" id="card" aria-label="Hologram">
+        <div class="hud" aria-hidden="true"></div>
+        <canvas class="particles" id="pix"></canvas>
+        <div class="scan" aria-hidden="true"></div>
+
+        <div class="content">
+          <div class="title" id="title">HOLOGRAM</div>
+          <div class="subtitle" id="subtitle">Interactive Lightfield Display</div>
+        </div>
+
+        <!-- RGB ghost copies -->
+        <div class="rgb-ghost" aria-hidden="true">
+          <div class="title ghost-r">HOLOGRAM</div>
+          <div class="title ghost-g">HOLOGRAM</div>
+          <div class="title ghost-b">HOLOGRAM</div>
+          <div class="subtitle ghost-r">Interactive Lightfield Display</div>
+          <div class="subtitle ghost-g">Interactive Lightfield Display</div>
+          <div class="subtitle ghost-b">Interactive Lightfield Display</div>
+        </div>
+      </div>
+
+      <div class="base" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="panel">
+    <label>Hue
+      <input id="hue" type="range" min="0" max="360" value="190" />
+    </label>
+    <label>Glow
+      <input id="glow" type="range" min="30" max="100" value="85" />
+    </label>
+    <label>Particles
+      <input id="count" type="range" min="20" max="250" value="120" />
+    </label>
+    <select id="palette">
+      <option value="190">Neo-Cyan</option>
+      <option value="135">Holo-Green</option>
+      <option value="260">Violet</option>
+      <option value="15">Amber</option>
+      <option value="330">Magenta</option>
+    </select>
+    <button id="toggle" class="tiny">Low Power</button>
+    <button id="glitch" class="tiny">Glitch</button>
+  </div>
+
+<script>
+(() => {
+  const $ = (s, p=document) => p.querySelector(s);
+  const root = document.documentElement;
+  const card = $('#card');
+  const emitter = $('#emitter');
+  const canvas = $('#pix');
+  const ctx = canvas.getContext('2d', { alpha:true });
+
+  // ----- Resize canvas to card -----
+  function fit(){
+    const r = card.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.floor(r.width));
+    canvas.height = Math.max(1, Math.floor(r.height));
+  }
+  const ro = new ResizeObserver(fit);
+  ro.observe(card);
+
+  // ----- Parallax tilt -----
+  let rx=0, ry=0, tx=0, ty=0;
+  let lastT = performance.now();
+
+  function onPointer(e){
+    const rect = emitter.getBoundingClientRect();
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height*0.55;
+    const x = (('touches' in e) ? e.touches[0].clientX : e.clientX) - cx;
+    const y = (('touches' in e) ? e.touches[0].clientY : e.clientY) - cy;
+    const maxTilt = 15;
+    rx =  (y / (rect.height/2)) * -maxTilt;
+    ry =  (x / (rect.width/2))  *  maxTilt;
+  }
+  window.addEventListener('pointermove', onPointer, {passive:true});
+  emitter.addEventListener('touchstart', onPointer, {passive:true});
+  emitter.addEventListener('touchmove', onPointer, {passive:true});
+
+  // Gentle return on leave
+  emitter.addEventListener('pointerleave', ()=>{ rx=0; ry=0; });
+
+  // Device tilt (mobile)
+  if (window.DeviceOrientationEvent) {
+    window.addEventListener('deviceorientation', (e) => {
+      if (e.beta == null || e.gamma == null) return;
+      const maxTilt = 12;
+      rx = (e.beta - 45) / 45 * -maxTilt;
+      ry = (e.gamma) / 45 * maxTilt;
+    }, {passive:true});
+  }
+
+  // ----- Particles -----
+  let COUNT = 120;
+  let particles = [];
+  function resetParticle(p){
+    p.x = Math.random()*canvas.width;
+    p.y = Math.random()*canvas.height;
+    p.vx = (Math.random()-0.5) * 0.3;
+    p.vy = -0.25 - Math.random()*0.45;
+    p.r = Math.random()*1.7 + 0.4;
+    p.a = Math.random()*Math.PI*2;
+    p.aa = (Math.random()-0.5) * 0.04;
+    return p;
+  }
+  function build(){
+    particles = Array.from({length:COUNT}, ()=>resetParticle({}));
+  }
+
+  // ----- Glitch effect -----
+  let glitchT = 0;
+  function triggerGlitch(){
+    glitchT = 240; // ms
+    card.style.animation = 'none';
+    card.style.filter = 'contrast(1.12) saturate(1.3)';
+    setTimeout(()=>{ card.style.filter=''; }, 260);
+  }
+  $('#glitch').addEventListener('click', triggerGlitch);
+
+  // ----- Controls -----
+  const hue = $('#hue'), glow = $('#glow'), count = $('#count'), palette = $('#palette'), toggle = $('#toggle');
+  function setHue(v){
+    root.style.setProperty('--holo', `${v} 100% 60%`);
+  }
+  function setGlow(v){
+    root.style.setProperty('--holo-alpha', (v/100).toFixed(2));
+  }
+  function setCount(v){
+    COUNT = +v; build();
+  }
+  hue.addEventListener('input', e=> setHue(e.target.value));
+  glow.addEventListener('input', e=> setGlow(e.target.value));
+  count.addEventListener('input', e=> setCount(e.target.value));
+  palette.addEventListener('change', e=> { hue.value = e.target.value; setHue(e.target.value); });
+  let low = false;
+  toggle.addEventListener('click', ()=>{
+    low = !low;
+    document.body.classList.toggle('lowpower', low);
+    toggle.textContent = low ? 'High Power' : 'Low Power';
+  });
+
+  // ----- Render loop -----
+  function draw(now){
+    const dt = Math.min(32, now - lastT); lastT = now;
+
+    // Ease tilt
+    tx += (rx - tx) * 0.08;
+    ty += (ry - ty) * 0.08;
+    card.style.transform =
+      `rotateX(${tx}deg) rotateY(${ty}deg) translateZ(0px)`;
+
+    // Particles
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.globalCompositeOperation = 'lighter';
+
+    const hueStr = getComputedStyle(root).getPropertyValue('--holo').trim().split(' ')[0];
+    const baseHue = parseFloat(hueStr);
+
+    for (let i=0; i<particles.length; i++){
+      const p = particles[i];
+      p.x += p.vx * (low ? 0.5 : 1);
+      p.y += p.vy * (low ? 0.5 : 1);
+      p.a += p.aa;
+
+      // wrap / respawn
+      if (p.y < -10 || p.x < -10 || p.x > canvas.width+10){
+        resetParticle(p);
+        p.y = canvas.height + Math.random()*20;
+      }
+
+      // glow dots
+      const twinkle = 0.5 + 0.5*Math.sin(p.a*2 + now*0.005);
+      const alpha = (low ? 0.35 : 0.6) * twinkle;
+      ctx.beginPath();
+      ctx.fillStyle = `hsla(${baseHue + Math.sin(p.a)*18},100%,60%,${alpha})`;
+      ctx.arc(p.x, p.y, p.r*(low?0.7:1), 0, Math.PI*2);
+      ctx.fill();
+
+      // small trail
+      ctx.fillStyle = `hsla(${baseHue+30},100%,60%,${alpha*0.4})`;
+      ctx.fillRect(p.x-0.5, p.y+1.5, 1, 4);
+    }
+
+    // occasional horizontal sweep glitch
+    if (glitchT > 0){
+      const bands = 3 + (Math.random()*3|0);
+      for(let b=0;b<bands;b++){
+        const y = Math.random()*canvas.height;
+        const h = 4 + Math.random()*10;
+        const dx = (Math.random()*16-8);
+        const slice = ctx.getImageData(0, y, canvas.width, h);
+        ctx.putImageData(slice, dx, y);
+      }
+      glitchT -= dt;
+    }
+
+    requestAnimationFrame(draw);
+  }
+
+  // Init
+  setHue(hue.value);
+  setGlow(glow.value);
+  setCount(count.value);
+  fit();
+  build();
+  requestAnimationFrame(draw);
+
+  // Fun: click to randomize title
+  const words = ["HOLOGRAM","PROTOFIELD","NEON MESH","LIGHT GRID","COSMIC UI","XR PANEL"];
+  card.addEventListener('click', ()=>{
+    const t = $("#title"), s = $("#subtitle");
+    t.textContent = words[(Math.random()*words.length)|0];
+    triggerGlitch();
+  }, {passive:true});
+})();
+</script>
+</body>
+</html>
